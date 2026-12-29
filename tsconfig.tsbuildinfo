@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/bookalbum.tsx","./src/components/bucketlistsection.tsx","./src/components/favoritemoviesection.tsx","./src/components/musicplayer.tsx","./src/components/polaroidgallery.tsx","./src/components/surpriseending.tsx","./src/components/timecounter.tsx","./src/data/album.ts"],"version":"5.6.3"}
