@@ -9,13 +9,56 @@ interface MusicPlayerProps {
 
 export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainNodeRef = useRef<GainNode | null>(null);
+  const sourceConnectedRef = useRef(false);
+
   const [volume, setVolume] = useState(0.2);
   const [muted, setMuted] = useState(false);
 
-  useEffect(() => {
+  // Conectar <audio> a GainNode (funciona también en móviles/iOS donde audio.volume es ignorado)
+  const ensureAudioGraph = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = muted ? 0 : volume;
+
+    if (!audioCtxRef.current) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const gain = ctx.createGain();
+        gain.gain.value = muted ? 0 : volume;
+        gain.connect(ctx.destination);
+        audioCtxRef.current = ctx;
+        gainNodeRef.current = gain;
+      }
+    }
+
+    if (audioCtxRef.current && gainNodeRef.current && !sourceConnectedRef.current) {
+      try {
+        const source = audioCtxRef.current.createMediaElementSource(audio);
+        source.connect(gainNodeRef.current);
+        sourceConnectedRef.current = true;
+      } catch {
+        // Fallback si ya estaba conectado
+      }
+    }
+
+    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const effective = muted ? 0 : volume;
+    if (gainNodeRef.current && audioCtxRef.current) {
+      gainNodeRef.current.gain.setValueAtTime(effective, audioCtxRef.current.currentTime);
+    }
+    if (audioRef.current) {
+      audioRef.current.volume = effective;
+      audioRef.current.muted = muted || effective === 0;
+    }
   }, [volume, muted]);
 
   useEffect(() => {
@@ -23,7 +66,13 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
     if (!audio) return;
 
     if (isPlaying) {
-      audio.volume = muted ? 0 : volume;
+      ensureAudioGraph();
+      const effective = muted ? 0 : volume;
+      if (gainNodeRef.current && audioCtxRef.current) {
+        gainNodeRef.current.gain.setValueAtTime(effective, audioCtxRef.current.currentTime);
+      }
+      audio.volume = effective;
+      audio.muted = muted || effective === 0;
       audio.play().catch(() => {});
     } else {
       audio.pause();
@@ -33,6 +82,7 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
   const effectiveVol = muted ? 0 : volume;
 
   const adjustVolume = (delta: number) => {
+    ensureAudioGraph();
     setMuted(false);
     setVolume((v) => Math.min(1, Math.max(0, Number((v + delta).toFixed(2)))));
   };
@@ -45,7 +95,10 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
         {/* Botón Play / Pause */}
         <button
           type="button"
-          onClick={onToggle}
+          onClick={() => {
+            ensureAudioGraph();
+            onToggle();
+          }}
           className="flex items-center gap-2 cursor-pointer"
           title={isPlaying ? 'Pausar música' : 'Reproducir música'}
         >
@@ -73,7 +126,10 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={() => {
+              ensureAudioGraph();
+              setMuted((m) => !m);
+            }}
             className="p-1 rounded-full hover:bg-white/15 text-purple-200 hover:text-white cursor-pointer"
             title={muted || effectiveVol === 0 ? 'Activar sonido' : 'Silenciar'}
           >
@@ -87,7 +143,7 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
           <button
             type="button"
             onClick={() => adjustVolume(-0.1)}
-            className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
             title="Bajar volumen"
           >
             <Minus className="w-3 h-3" />
@@ -100,6 +156,7 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
             step="0.05"
             value={effectiveVol}
             onChange={(e) => {
+              ensureAudioGraph();
               setMuted(false);
               setVolume(Number(e.target.value));
             }}
@@ -110,7 +167,7 @@ export function MusicPlayer({ isPlaying, onToggle }: MusicPlayerProps) {
           <button
             type="button"
             onClick={() => adjustVolume(0.1)}
-            className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
             title="Subir volumen"
           >
             <Plus className="w-3 h-3" />
