@@ -140,6 +140,15 @@ export const ALBUM_CONFIG = {
       imageUrl: '/fotos/foto12.jpg',
       rotation: 'rotate-1',
     },
+    {
+      id: '13',
+      chapter: 'Hoy y Siempre',
+      date: 'Recuerdo #13',
+      title: 'Tu mirada tan dulce',
+      dedication: 'Cada foto tuya tiene algo especial que me hace sonreír apenas la veo.',
+      imageUrl: '/fotos/foto15.jpg',
+      rotation: '-rotate-2',
+    },
   ] as AlbumPhoto[],
 
   // Sección especial aparte: Película favorita vista juntos por Teams
